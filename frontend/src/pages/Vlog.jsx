@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import DATA from '../data.js'
-import DotGrid from '../components/DotGrid.jsx'
 import Icon from '../components/Icon.jsx'
 import useInView from '../components/useInView.js'
 import useModal from '../components/useModal.js'
@@ -544,13 +543,13 @@ function VlogCard({ vlog, index, isOwner, confirming, onOpen, onEdit, onRemove }
               <img src={photoUrl(cover)} alt={vlog.title} loading="lazy" />
             ) : (
               <div className="vlog-card-placeholder" aria-hidden="true">
-                <Icon name="image" size={28} strokeWidth={1.5} />
+                <Icon name="image" size={24} strokeWidth={1.5} />
               </div>
             )}
             {photos.length > 1 && (
               <span className="vlog-photo-badge">
-                <Icon name="image" size={12} strokeWidth={2} />
-                {photos.length} photos
+                <Icon name="image" size={11} strokeWidth={2} />
+                {photos.length}
               </span>
             )}
           </div>
@@ -563,37 +562,37 @@ function VlogCard({ vlog, index, isOwner, confirming, onOpen, onEdit, onRemove }
 
         <div className="proj-bottom vlog-card-bottom">
           <span className="vlog-date">
-            <Icon name="calendar" size={14} strokeWidth={2} />
+            <Icon name="calendar" size={12} strokeWidth={2} />
             <time dateTime={vlog.date || undefined}>{dateText}</time>
           </span>
 
-          <div className="proj-links">
+          <div className="proj-links vlog-card-actions">
             <button
               type="button"
               className="proj-link vlog-read-btn"
               onClick={(e) => onOpen(vlog, e.currentTarget)}
             >
-              View vlog
-              <Icon name="arrow" size={15} strokeWidth={2} />
+              View
+              <Icon name="arrow" size={13} strokeWidth={2} />
             </button>
 
             {isOwner && (
               <>
                 <button
                   type="button"
-                  className="proj-remove"
+                  className="proj-remove vlog-action-btn"
                   onClick={(e) => onEdit(vlog, e.currentTarget)}
                 >
-                  <Icon name="edit" size={14} />
+                  <Icon name="edit" size={12} />
                   Edit<span className="visually-hidden"> {vlog.title}</span>
                 </button>
                 <button
                   type="button"
-                  className="proj-remove"
+                  className="proj-remove vlog-action-btn"
                   onClick={() => onRemove(vlog.id)}
                 >
-                  <Icon name="trash" size={14} />
-                  {confirming ? 'Click again to delete' : 'Delete'}
+                  <Icon name="trash" size={12} />
+                  {confirming ? 'Sure?' : 'Delete'}
                   <span className="visually-hidden"> {vlog.title}</span>
                 </button>
               </>
@@ -606,17 +605,29 @@ function VlogCard({ vlog, index, isOwner, confirming, onOpen, onEdit, onRemove }
 }
 
 /* ---------------- Section ---------------- */
+const PAGE_SIZE = 6
+
 export default function Vlog() {
   const owner = useOwner()
   const { vlogs } = useVlogs()
-  const [headRef, headSeen] = useInView(0.4)
-  const [gridRef, gridSeen] = useInView(0.1)
+  const [headRef, headSeen] = useInView(0.25)
+  const [gridRef, gridSeen] = useInView(0.05)
 
+  const [page, setPage] = useState(1)
   const [viewingId, setViewingId] = useState(null)
   const [dialog, setDialog] = useState(null) // { vlog: object | null }
   const [confirmId, setConfirmId] = useState(null)
   const [status, setStatus] = useState('')
   const openerRef = useRef(null)
+
+  const totalPages = Math.max(1, Math.ceil(vlogs.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const startIdx = (currentPage - 1) * PAGE_SIZE
+  const visibleVlogs = vlogs.slice(startIdx, startIdx + PAGE_SIZE)
+
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage)
+  }, [page, currentPage])
 
   const viewing = viewingId ? vlogs.find((v) => v.id === viewingId) || null : null
 
@@ -645,6 +656,7 @@ export default function Vlog() {
   const handleSaved = (saved, wasEditing) => {
     setDialog(null)
     setStatus(wasEditing ? `Vlog "${saved.title}" updated.` : `Vlog "${saved.title}" published.`)
+    if (!wasEditing) setPage(1)
     setViewingId(saved.id)
   }
 
@@ -663,17 +675,28 @@ export default function Vlog() {
     }
   }
 
+  const goToPage = (nextPage) => {
+    const target = Math.max(1, Math.min(totalPages, nextPage))
+    setPage(target)
+    document.getElementById('vlog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <section className="projects vlog" aria-labelledby="vlog-heading">
-      <DotGrid />
+      <div className="vlog-bg" aria-hidden="true">
+        <div className="vlog-bg-mesh" />
+        <div className="vlog-bg-glow vlog-bg-glow-1" />
+        <div className="vlog-bg-glow vlog-bg-glow-2" />
+      </div>
 
-      <div className="projects-inner">
-        <div className="projects-top">
+      <div className="projects-inner vlog-inner">
+        <div className="projects-top vlog-top">
           <div ref={headRef} className={`projects-head${headSeen ? ' is-visible' : ''}`}>
-            <h2 id="vlog-heading" className="projects-heading reveal-up">
+            <span className="vlog-eyebrow reveal-up">Journal &amp; Visual Stories</span>
+            <h2 id="vlog-heading" className="projects-heading vlog-heading reveal-up" style={{ '--i': 1 }}>
               {DATA.vlogHeading}
             </h2>
-            <p className="projects-intro reveal-up" style={{ '--i': 1 }}>
+            <p className="projects-intro vlog-intro reveal-up" style={{ '--i': 2 }}>
               {DATA.vlogIntro}
             </p>
           </div>
@@ -694,7 +717,7 @@ export default function Vlog() {
           className={`proj-grid vlog-grid${gridSeen ? ' is-visible' : ''}`}
           aria-label="Vlogs"
         >
-          {vlogs.map((vlog, i) => (
+          {visibleVlogs.map((vlog, i) => (
             <VlogCard
               key={vlog.id}
               vlog={vlog}
@@ -707,10 +730,10 @@ export default function Vlog() {
             />
           ))}
 
-          {owner && (
-            <li className="proj-item" style={{ '--i': vlogs.length }}>
+          {owner && visibleVlogs.length < PAGE_SIZE && (
+            <li className="proj-item" style={{ '--i': visibleVlogs.length }}>
               <button type="button" className="proj-add vlog-add" onClick={openAdd}>
-                <span className="proj-add-icon"><Icon name="plus" size={22} /></span>
+                <span className="proj-add-icon"><Icon name="plus" size={20} /></span>
                 Write a new vlog
               </button>
             </li>
@@ -719,6 +742,46 @@ export default function Vlog() {
 
         {vlogs.length === 0 && !owner && (
           <p className="projects-intro">No vlogs published yet — check back soon!</p>
+        )}
+
+        {totalPages > 1 && (
+          <nav className="vlog-pagination" aria-label="Vlog pages">
+            <button
+              type="button"
+              className="vlog-page-btn"
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              aria-label="Previous page"
+            >
+              <Icon name="chevronLeft" size={16} strokeWidth={2.2} />
+              Prev
+            </button>
+
+            <div className="vlog-page-nums">
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  className={`vlog-page-num${num === currentPage ? ' is-active' : ''}`}
+                  onClick={() => goToPage(num)}
+                  aria-current={num === currentPage ? 'page' : undefined}
+                >
+                  {num}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="vlog-page-btn"
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              aria-label="Next page"
+            >
+              Next
+              <Icon name="chevronRight" size={16} strokeWidth={2.2} />
+            </button>
+          </nav>
         )}
       </div>
 
