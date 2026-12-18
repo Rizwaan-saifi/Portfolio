@@ -28,7 +28,7 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if dev else None,
     )
 
-    print("CORS ALLOWED ORIGINS:", settings.origins)
+    print("CORS ALLOWED ORIGINS:", settings.origins, flush=True)
 
     app.add_middleware(
         CORSMiddleware,

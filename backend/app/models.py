@@ -1,3 +1,4 @@
+import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, RootModel, StringConstraints, field_validator
@@ -96,9 +97,6 @@ class VlogBody(BaseModel):
     def check_date(cls, v: str) -> str:
         if not v:
             return ""
-        # Accept YYYY-MM-DD cleanly
-        import datetime
-
         try:
             datetime.date.fromisoformat(v)
         except ValueError:
