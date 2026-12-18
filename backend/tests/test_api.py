@@ -109,3 +109,98 @@ def test_cors_only_for_the_website(client):
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
     )
     assert "access-control-allow-origin" not in other.headers
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
+
+
+def test_vlogs_need_token_for_writes(client):
+    body = {"title": "Day 1", "summary": "Started building"}
+    assert client.post("/api/vlogs", json=body).status_code == 401
+    assert client.put("/api/vlogs/abc", json=body).status_code == 401
+    assert client.delete("/api/vlogs/abc").status_code == 401
+    assert client.post("/api/vlogs/abc/photos", files=[("files", ("a.png", PNG, "image/png"))]).status_code == 401
+    assert client.delete("/api/vlogs/abc/photos/p1").status_code == 401
+
+
+def test_vlogs_roundtrip_and_photos(client, auth):
+    assert client.get("/api/vlogs").json() == []
+
+    # Invalid date rejected
+    bad_date = client.post("/api/vlogs", json={"title": "X", "summary": "Y", "date": "not-a-date"}, headers=auth)
+    assert bad_date.status_code == 422
+
+    # Create vlog
+    created = client.post(
+        "/api/vlogs",
+        json={
+            "title": "Trip to Dharwad",
+            "summary": "First campus visit",
+            "description": "Walked through the campus and met peers.",
+            "thoughts": "Excited for the AI/ML journey!",
+            "date": "2026-12-18",
+        },
+        headers=auth,
+    )
+    assert created.status_code == 201
+    vlog = created.json()
+    vid = vlog["id"]
+    assert vlog["title"] == "Trip to Dharwad" and vlog["date"] == "2026-12-18" and vlog["photos"] == []
+
+    # Reject non-image upload
+    bad_img = client.post(
+        f"/api/vlogs/{vid}/photos",
+        files=[("files", ("fake.png", b"not an image", "image/png"))],
+        headers=auth,
+    )
+    assert bad_img.status_code == 400
+
+    # Upload multiple valid photos (PNG + JPEG)
+    up = client.post(
+        f"/api/vlogs/{vid}/photos",
+        files=[
+            ("files", ("one.png", PNG, "image/png")),
+            ("files", ("two.jpg", JPEG, "image/jpeg")),
+        ],
+        headers=auth,
+    )
+    assert up.status_code == 200
+    photos = up.json()["photos"]
+    assert len(photos) == 2
+    p1, p2 = photos[0]["id"], photos[1]["id"]
+
+    # Serve photo + ETag / 304
+    res_p1 = client.get(f"/api/vlogs/photos/{p1}")
+    assert res_p1.status_code == 200 and res_p1.content == PNG
+    assert res_p1.headers["content-type"] == "image/png"
+    assert client.get(f"/api/vlogs/photos/{p1}", headers={"If-None-Match": res_p1.headers["etag"]}).status_code == 304
+
+    res_p2 = client.get(f"/api/vlogs/photos/{p2}")
+    assert res_p2.status_code == 200 and res_p2.headers["content-type"] == "image/jpeg"
+
+    # Update vlog text
+    upd = client.put(
+        f"/api/vlogs/{vid}",
+        json={
+            "title": "Trip to IIT Dharwad",
+            "summary": "Updated summary",
+            "description": "More details here.",
+            "thoughts": "Grateful for the experience.",
+            "date": "2026-12-18",
+        },
+        headers=auth,
+    )
+    assert upd.status_code == 200 and upd.json()["title"] == "Trip to IIT Dharwad"
+    assert len(upd.json()["photos"]) == 2
+
+    # Delete a single photo
+    del_p = client.delete(f"/api/vlogs/{vid}/photos/{p1}", headers=auth)
+    assert del_p.status_code == 200 and [p["id"] for p in del_p.json()["photos"]] == [p2]
+    assert client.get(f"/api/vlogs/photos/{p1}").status_code == 404
+
+    # Delete whole vlog cascades remaining photo
+    assert client.delete(f"/api/vlogs/{vid}", headers=auth).status_code == 200
+    assert client.get(f"/api/vlogs/photos/{p2}").status_code == 404
+    assert client.get("/api/vlogs").json() == []
+

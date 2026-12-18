@@ -84,11 +84,17 @@ async function request(method, path, { json, form, auth = false } = {}) {
 }
 
 export const apiGet = (path) => request('GET', path)
+export const apiPost = (path, json) => request('POST', path, { json, auth: true })
 export const apiPut = (path, json) => request('PUT', path, { json, auth: true })
 export const apiDelete = (path) => request('DELETE', path, { auth: true })
 export const apiLogin = (passcode) => request('POST', '/api/auth/login', { json: { passcode } })
 export const apiUpload = (path, file) => {
   const form = new FormData()
   form.append('file', file)
+  return request('POST', path, { form, auth: true })
+}
+export const apiUploadFiles = (path, files) => {
+  const form = new FormData()
+  for (const file of files) form.append('files', file)
   return request('POST', path, { form, auth: true })
 }

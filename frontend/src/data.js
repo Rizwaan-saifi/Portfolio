@@ -59,6 +59,9 @@ const DATA = {
   projectsHeading: 'Things I have built while learning',
   projectsIntro:
     'End-to-end projects across NLP, data pipelines and full-stack development.',
+  vlogHeading: 'My vlog & journal',
+  vlogIntro:
+    'Moments, photos, stories and thoughts from what I am building and learning.',
   // Leave live/github as '' to hide that link on the card.
   projects: [
     {

@@ -3,6 +3,7 @@ import DATA from './data.js'
 import Home from './pages/Home.jsx'
 import About from './pages/About.jsx'
 import Projects from './pages/Projects.jsx'
+import Vlog from './pages/Vlog.jsx'
 import Resume from './pages/Resume.jsx'
 import Contact from './pages/Contact.jsx'
 import Header from './components/Header.jsx'
@@ -12,6 +13,7 @@ const PAGES = [
   { id: 'home', label: 'Home', Component: Home },
   { id: 'about', label: 'About', Component: About },
   { id: 'projects', label: 'Projects', Component: Projects },
+  { id: 'vlog', label: 'Vlog', Component: Vlog },
   { id: 'resume', label: 'Resume', Component: Resume },
   { id: 'contact', label: 'Contact', Component: Contact },
 ]

@@ -1216,10 +1216,354 @@ h1, h2, h3, h4 {
 .modal-actions-split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
 .edit-side { display: flex; flex-wrap: wrap; gap: .5rem; }
 
+/* ---------- Vlog section, cards & fullscreen viewer ---------- */
+.vlog-card {
+  padding: 0;
+  overflow: hidden;
+  min-height: 320px;
+}
+.vlog-card-hit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vlog-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0d1422;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.vlog-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .5s ease;
+}
+.vlog-card:hover .vlog-card-media img { transform: scale(1.04); }
+.vlog-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.25);
+  background: radial-gradient(circle at 50% 40%, rgba(108, 140, 255, 0.14), transparent 70%);
+}
+.vlog-photo-badge {
+  position: absolute;
+  top: .75rem;
+  right: .75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .65rem;
+  border-radius: 999px;
+  background: rgba(5, 8, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 500;
+}
+.vlog-card-body {
+  display: grid;
+  gap: .625rem;
+  padding: 1.5rem 1.75rem 0;
+}
+.vlog-card-title { font-size: 1.35rem; }
+.vlog-card-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vlog-card-bottom {
+  margin-top: 1.5rem;
+  padding: 1rem 1.75rem 1.35rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vlog-date {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.vlog-read-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.vlog-add { min-height: 320px; }
+
+/* Fullscreen centered vlog viewer */
+.vlog-backdrop {
+  z-index: 90;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(4, 7, 13, 0.88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.vlog-viewer {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 58rem);
+  max-height: min(92vh, 60rem);
+  padding: 0;
+  overflow: hidden;
+}
+.vlog-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.vlog-viewer-title {
+  font-size: clamp(1.2rem, 2.8vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.vlog-viewer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.vlog-carousel {
+  background: #070b13;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.vlog-carousel-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 55vh;
+  background: #05080f;
+  touch-action: pan-y;
+  user-select: none;
+}
+.vlog-carousel-stage.is-swipeable { cursor: grab; }
+.vlog-carousel-stage.is-dragging { cursor: grabbing; }
+.vlog-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform .38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vlog-carousel-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vlog-carousel-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.vlog-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 12, 20, 0.72);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color .2s ease, transform .2s ease;
+}
+.vlog-nav-btn:hover {
+  background: rgba(30, 52, 120, 0.85);
+  transform: translateY(-50%) scale(1.06);
+}
+.vlog-nav-btn.is-prev { left: .75rem; }
+.vlog-nav-btn.is-next { right: .75rem; }
+.vlog-counter {
+  position: absolute;
+  bottom: .75rem;
+  right: .75rem;
+  padding: .25rem .65rem;
+  border-radius: 999px;
+  background: rgba(5, 8, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: .75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.vlog-carousel-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .45rem;
+  padding: .75rem 1rem .9rem;
+}
+.vlog-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .45rem;
+}
+.vlog-dot {
+  width: .55rem;
+  height: .55rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: width .25s ease, background-color .25s ease;
+}
+.vlog-dot.is-active {
+  width: 1.5rem;
+  background: var(--accent);
+}
+.vlog-swipe-hint {
+  font-size: .75rem;
+  color: var(--muted-2);
+}
+.vlog-viewer-content {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem 1.75rem 2rem;
+}
+.vlog-block { display: grid; gap: .45rem; }
+.vlog-block-label {
+  font-family: var(--font-body);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+}
+.vlog-viewer-summary {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: #e6ecf5;
+}
+.vlog-viewer-text {
+  color: #c6cfdc;
+  font-size: .96rem;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+.vlog-thoughts-box {
+  padding: 1rem 1.25rem;
+  border-radius: .875rem;
+  border: 1px solid rgba(108, 140, 255, 0.25);
+  border-left: 3px solid var(--accent);
+  background: rgba(108, 140, 255, 0.08);
+}
+.vlog-viewer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: .9rem 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 16, 26, 0.9);
+}
+.vlog-viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+/* Editor modal photo picker & previews */
+.vlog-editor-modal { width: min(100%, 44rem); }
+.vlog-photo-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.vlog-photo-count {
+  font-size: .8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.vlog-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: .625rem;
+  margin-top: .75rem;
+}
+.vlog-preview-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: .65rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d1422;
+}
+.vlog-preview-item.is-new-upload { border-color: rgba(108, 140, 255, 0.55); }
+.vlog-preview-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vlog-preview-remove {
+  position: absolute;
+  top: .3rem;
+  right: .3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(5, 8, 14, 0.8);
+  color: #fff;
+  cursor: pointer;
+}
+.vlog-preview-remove:hover { background: #dc2626; }
+
+@media (max-width: 639px) {
+  .vlog-viewer-content { padding: 1.25rem 1.25rem 1.5rem; }
+  .vlog-nav-btn { width: 2.15rem; height: 2.15rem; }
+  .vlog-backdrop { padding: .5rem; }
+}
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .proj-card:hover, .zoom-p:hover { transform: none; }
+  .proj-card:hover .vlog-card-media img { transform: none; }
   .proj-card:hover .proj-icon, .proj-card:focus-within .proj-icon { transform: none; }
   *, *::before, *::after {
     animation: none !important;

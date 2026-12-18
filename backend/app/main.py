@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from .config import get_settings
-from .routes import auth, content, resume
+from .routes import auth, content, resume, vlogs
 
 
 @asynccontextmanager
@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(content.router)
     app.include_router(resume.router)
+    app.include_router(vlogs.router)
     return app
 
 

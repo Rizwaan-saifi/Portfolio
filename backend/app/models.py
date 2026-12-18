@@ -82,3 +82,25 @@ class ProjectList(RootModel):
 
 class LoginBody(BaseModel):
     passcode: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class VlogBody(BaseModel):
+    title: Annotated[str, text(120, 1)]
+    summary: Annotated[str, text(300, 1)]
+    description: Annotated[str, text(4000)] = ""
+    thoughts: Annotated[str, text(2000)] = ""
+    date: Annotated[str, text(40)] = ""
+
+    @field_validator("date")
+    @classmethod
+    def check_date(cls, v: str) -> str:
+        if not v:
+            return ""
+        # Accept YYYY-MM-DD cleanly
+        import datetime
+
+        try:
+            datetime.date.fromisoformat(v)
+        except ValueError:
+            raise ValueError("Date must be in YYYY-MM-DD format.")
+        return v
