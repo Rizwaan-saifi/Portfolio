@@ -10,11 +10,52 @@ import {
   deleteVlog,
   formatVlogDate,
   photoUrl,
+  preloadVlogPhotos,
   todayIso,
   updateVlog,
   useVlogs,
   validatePhotoFiles,
 } from '../components/vlogs.js'
+
+/* ---------------- Fast image with shimmer skeleton ---------------- */
+function SmoothPhoto({ src, alt, priority = false, className = '', draggable = false }) {
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const imgRef = useRef(null)
+
+  useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true)
+    } else {
+      setLoaded(false)
+      setFailed(false)
+    }
+  }, [src])
+
+  if (!src || failed) {
+    return (
+      <div className={`vlog-img-fallback ${className}`} aria-hidden="true">
+        <Icon name="image" size={20} strokeWidth={1.5} />
+      </div>
+    )
+  }
+
+  return (
+    <span className={`vlog-img-shell${loaded ? ' is-loaded' : ''} ${className}`}>
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        fetchpriority={priority ? 'high' : 'auto'}
+        draggable={draggable}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
+    </span>
+  )
+}
 
 /* ---------------- Add / edit dialog ---------------- */
 function VlogDialog({ initial, onClose, onSaved }) {
@@ -297,6 +338,7 @@ function VlogViewer({ vlog, isOwner, onClose, onEdit, onDelete }) {
   useEffect(() => {
     setIndex(0)
     setConfirmDelete(false)
+    preloadVlogPhotos(vlog)
   }, [vlog.id])
 
   const hasMultiple = photos.length > 1
@@ -392,9 +434,10 @@ function VlogViewer({ vlog, isOwner, onClose, onEdit, onDelete }) {
                 >
                   {photos.map((photo, i) => (
                     <div key={photo.id} className="vlog-carousel-slide">
-                      <img
+                      <SmoothPhoto
                         src={photoUrl(photo)}
                         alt={`${vlog.title} photo ${i + 1}`}
+                        priority={i === index}
                         draggable={false}
                       />
                     </div>
@@ -510,95 +553,111 @@ function VlogViewer({ vlog, isOwner, onClose, onEdit, onDelete }) {
   )
 }
 
-/* ---------------- Card ---------------- */
+/* ---------------- Framer-style Folder Card ---------------- */
 function VlogCard({ vlog, index, isOwner, confirming, onOpen, onEdit, onRemove }) {
   const photos = Array.isArray(vlog.photos) ? vlog.photos : []
-  const cover = photos[0]
+  const previewPhotos = photos.slice(0, 3)
   const dateText = formatVlogDate(vlog.date, vlog.createdAt)
   const titleId = `vlog-title-${vlog.id}`
+  const isPriority = index < 3
 
-  const handleMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`)
-    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
-  }
+  const warmPhotos = () => preloadVlogPhotos(vlog)
 
   return (
-    <li className="proj-item" style={{ '--i': index }}>
+    <li className="proj-item vlog-folder-item" style={{ '--i': index }}>
       <article
-        className="proj-card vlog-card"
+        className="vlog-folder"
         aria-labelledby={titleId}
-        onPointerMove={handleMove}
+        onPointerEnter={warmPhotos}
+        onTouchStart={warmPhotos}
       >
-        <div className="proj-spot" aria-hidden="true" />
-
         <button
           type="button"
-          className="vlog-card-hit"
+          className="vlog-folder-trigger"
           onClick={(e) => onOpen(vlog, e.currentTarget)}
           aria-labelledby={titleId}
         >
-          <div className="vlog-card-media">
-            {cover ? (
-              <img src={photoUrl(cover)} alt={vlog.title} loading="lazy" />
+          {/* Back shell & tab */}
+          <div className="vlog-folder-back" aria-hidden="true">
+            <span className="vlog-folder-tab" />
+          </div>
+
+          {/* Stacked inner photo sheets peeking out of the folder */}
+          <div className={`vlog-folder-sheets count-${previewPhotos.length}`} aria-hidden="true">
+            {previewPhotos.length === 0 ? (
+              <>
+                <span className="vlog-sheet vlog-sheet-empty is-slot-1" />
+                <span className="vlog-sheet vlog-sheet-empty is-slot-0">
+                  <Icon name="image" size={20} strokeWidth={1.5} />
+                </span>
+              </>
             ) : (
-              <div className="vlog-card-placeholder" aria-hidden="true">
-                <Icon name="image" size={24} strokeWidth={1.5} />
-              </div>
-            )}
-            {photos.length > 1 && (
-              <span className="vlog-photo-badge">
-                <Icon name="image" size={11} strokeWidth={2} />
-                {photos.length}
-              </span>
+              previewPhotos
+                .slice()
+                .reverse()
+                .map((photo, revIdx) => {
+                  const slot = previewPhotos.length - 1 - revIdx
+                  return (
+                    <span key={photo.id} className={`vlog-sheet is-slot-${slot}`}>
+                      <SmoothPhoto
+                        src={photoUrl(photo)}
+                        alt=""
+                        priority={isPriority && slot === 0}
+                      />
+                    </span>
+                  )
+                })
             )}
           </div>
 
-          <div className="vlog-card-body">
-            <h3 id={titleId} className="proj-title vlog-card-title">{vlog.title}</h3>
-            <p className="proj-summary vlog-card-summary">{vlog.summary}</p>
+          {/* Front tactile folder pocket */}
+          <div className="vlog-folder-front">
+            <div className="vlog-folder-copy">
+              <div className="vlog-folder-title-row">
+                <h3 id={titleId} className="vlog-folder-title">{vlog.title}</h3>
+                {photos.length > 0 && (
+                  <span className="vlog-folder-count" aria-label={`${photos.length} photos`}>
+                    <Icon name="image" size={11} strokeWidth={2} />
+                    {photos.length}
+                  </span>
+                )}
+              </div>
+              <p className="vlog-folder-summary">{vlog.summary}</p>
+            </div>
+
+            <div className="vlog-folder-meta">
+              <span className="vlog-date">
+                <Icon name="calendar" size={12} strokeWidth={2} />
+                <time dateTime={vlog.date || undefined}>{dateText}</time>
+              </span>
+              <span className="vlog-folder-open-hint">
+                Open
+                <Icon name="arrow" size={12} strokeWidth={2.2} />
+              </span>
+            </div>
           </div>
         </button>
 
-        <div className="proj-bottom vlog-card-bottom">
-          <span className="vlog-date">
-            <Icon name="calendar" size={12} strokeWidth={2} />
-            <time dateTime={vlog.date || undefined}>{dateText}</time>
-          </span>
-
-          <div className="proj-links vlog-card-actions">
+        {isOwner && (
+          <div className="vlog-folder-owner" aria-label={`Manage ${vlog.title}`}>
             <button
               type="button"
-              className="proj-link vlog-read-btn"
-              onClick={(e) => onOpen(vlog, e.currentTarget)}
+              className="vlog-owner-pill"
+              onClick={(e) => onEdit(vlog, e.currentTarget)}
             >
-              View
-              <Icon name="arrow" size={13} strokeWidth={2} />
+              <Icon name="edit" size={12} />
+              Edit
             </button>
-
-            {isOwner && (
-              <>
-                <button
-                  type="button"
-                  className="proj-remove vlog-action-btn"
-                  onClick={(e) => onEdit(vlog, e.currentTarget)}
-                >
-                  <Icon name="edit" size={12} />
-                  Edit<span className="visually-hidden"> {vlog.title}</span>
-                </button>
-                <button
-                  type="button"
-                  className="proj-remove vlog-action-btn"
-                  onClick={() => onRemove(vlog.id)}
-                >
-                  <Icon name="trash" size={12} />
-                  {confirming ? 'Sure?' : 'Delete'}
-                  <span className="visually-hidden"> {vlog.title}</span>
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className={`vlog-owner-pill${confirming ? ' is-danger' : ''}`}
+              onClick={() => onRemove(vlog.id)}
+            >
+              <Icon name="trash" size={12} />
+              {confirming ? 'Confirm?' : 'Delete'}
+            </button>
           </div>
-        </div>
+        )}
       </article>
     </li>
   )
@@ -682,21 +741,16 @@ export default function Vlog() {
   }
 
   return (
-    <section className="projects vlog" aria-labelledby="vlog-heading">
-      <div className="vlog-bg" aria-hidden="true">
-        <div className="vlog-bg-mesh" />
-        <div className="vlog-bg-glow vlog-bg-glow-1" />
-        <div className="vlog-bg-glow vlog-bg-glow-2" />
-      </div>
+    <section className="vlog" aria-labelledby="vlog-heading">
+      <div className="vlog-bg" aria-hidden="true" />
 
       <div className="projects-inner vlog-inner">
         <div className="projects-top vlog-top">
           <div ref={headRef} className={`projects-head${headSeen ? ' is-visible' : ''}`}>
-            <span className="vlog-eyebrow reveal-up">Journal &amp; Visual Stories</span>
-            <h2 id="vlog-heading" className="projects-heading vlog-heading reveal-up" style={{ '--i': 1 }}>
+            <h2 id="vlog-heading" className="projects-heading vlog-heading reveal-up">
               {DATA.vlogHeading}
             </h2>
-            <p className="projects-intro vlog-intro reveal-up" style={{ '--i': 2 }}>
+            <p className="projects-intro vlog-intro reveal-up" style={{ '--i': 1 }}>
               {DATA.vlogIntro}
             </p>
           </div>
@@ -714,7 +768,7 @@ export default function Vlog() {
 
         <ul
           ref={gridRef}
-          className={`proj-grid vlog-grid${gridSeen ? ' is-visible' : ''}`}
+          className={`vlog-grid${gridSeen ? ' is-visible' : ''}`}
           aria-label="Vlogs"
         >
           {visibleVlogs.map((vlog, i) => (
@@ -731,10 +785,13 @@ export default function Vlog() {
           ))}
 
           {owner && visibleVlogs.length < PAGE_SIZE && (
-            <li className="proj-item" style={{ '--i': visibleVlogs.length }}>
-              <button type="button" className="proj-add vlog-add" onClick={openAdd}>
-                <span className="proj-add-icon"><Icon name="plus" size={20} /></span>
-                Write a new vlog
+            <li className="proj-item vlog-folder-item" style={{ '--i': visibleVlogs.length }}>
+              <button type="button" className="vlog-folder-add" onClick={openAdd}>
+                <span className="vlog-folder-add-tab" aria-hidden="true" />
+                <span className="vlog-folder-add-body">
+                  <span className="proj-add-icon"><Icon name="plus" size={20} /></span>
+                  <span>Write a new vlog</span>
+                </span>
               </button>
             </li>
           )}

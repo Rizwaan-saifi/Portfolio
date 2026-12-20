@@ -5,6 +5,8 @@ import { lock } from './owner.js'
 const CACHE_KEY = 'portfolio.vlogs.v1'
 export const MAX_VLOG_PHOTOS = 12
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+const MAX_RAW_PHOTO_BYTES = 15 * 1024 * 1024
+const MAX_IMAGE_DIM = 1400
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 const ALLOWED_EXT = /\.(jpe?g|png|webp|gif)$/i
 
@@ -49,6 +51,20 @@ export function photoUrl(photo) {
   return `${API_URL}/api/vlogs/photos/${encodeURIComponent(photo.id)}`
 }
 
+const preloadedUrls = new Set()
+
+export function preloadVlogPhotos(vlog, maxCount = MAX_VLOG_PHOTOS) {
+  if (!vlog || !Array.isArray(vlog.photos)) return
+  vlog.photos.slice(0, maxCount).forEach((photo) => {
+    const url = photoUrl(photo)
+    if (!url || preloadedUrls.has(url)) return
+    preloadedUrls.add(url)
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
+  })
+}
+
 export function todayIso() {
   const d = new Date()
   const y = d.getFullYear()
@@ -80,11 +96,81 @@ export function validatePhotoFiles(fileList, existingCount = 0) {
     if (!validType) {
       return { files: [], error: `"${file.name}" is not a supported image (use JPG, PNG, WebP, or GIF).` }
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      return { files: [], error: `"${file.name}" must be smaller than 5 MB.` }
+    if (file.size > MAX_RAW_PHOTO_BYTES) {
+      return { files: [], error: `"${file.name}" is too large (max 15 MB before optimization).` }
     }
   }
   return { files, error: '' }
+}
+
+function loadImageElement(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      resolve(img)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('Could not decode image'))
+    }
+    img.src = url
+  })
+}
+
+/**
+ * Resizes & compresses new vlog photos client-side (WebP/JPEG, max 1400px)
+ * so they load quickly on mobile without hurting visual quality.
+ */
+async function compressPhotoFile(file) {
+  // Keep GIFs untouched so animations are preserved
+  if (file.type === 'image/gif' || /\.gif$/i.test(file.name)) return file
+  // Skip tiny already-optimized images
+  if (file.size <= 220 * 1024 && (file.type === 'image/webp' || file.type === 'image/jpeg')) return file
+
+  try {
+    const img = await loadImageElement(file)
+    const srcW = img.naturalWidth || img.width
+    const srcH = img.naturalHeight || img.height
+    if (!srcW || !srcH) return file
+
+    const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(srcW, srcH))
+    const targetW = Math.max(1, Math.round(srcW * scale))
+    const targetH = Math.max(1, Math.round(srcH * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(img, 0, 0, targetW, targetH)
+
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', 0.82),
+    )
+    const finalBlob =
+      blob && blob.type === 'image/webp'
+        ? blob
+        : await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.84))
+
+    if (!finalBlob || (finalBlob.size >= file.size && scale === 1)) return file
+    const ext = finalBlob.type === 'image/webp' ? '.webp' : '.jpg'
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo'
+    return new File([finalBlob], `${baseName}${ext}`, { type: finalBlob.type })
+  } catch {
+    return file
+  }
+}
+
+async function preparePhotos(files) {
+  const out = await Promise.all(files.map(compressPhotoFile))
+  for (const f of out) {
+    if (f.size > MAX_PHOTO_BYTES) {
+      throw new Error(`"${f.name}" is still larger than 5 MB after optimization.`)
+    }
+  }
+  return out
 }
 
 export async function refreshVlogs() {
@@ -115,10 +201,11 @@ async function run(fn) {
 
 export async function createVlog(body, newFiles = []) {
   return run(async () => {
+    const readyFiles = newFiles.length ? await preparePhotos(newFiles) : []
     let saved = await apiPost('/api/vlogs', body)
-    if (newFiles.length) {
+    if (readyFiles.length) {
       try {
-        saved = await apiUploadFiles(`/api/vlogs/${encodeURIComponent(saved.id)}/photos`, newFiles)
+        saved = await apiUploadFiles(`/api/vlogs/${encodeURIComponent(saved.id)}/photos`, readyFiles)
       } catch (err) {
         // Keep the created vlog in state even if photo upload failed, and surface the error
         setVlogs([saved, ...vlogs.filter((v) => v.id !== saved.id)])
@@ -132,12 +219,13 @@ export async function createVlog(body, newFiles = []) {
 
 export async function updateVlog(vlogId, body, newFiles = [], removedPhotoIds = []) {
   return run(async () => {
+    const readyFiles = newFiles.length ? await preparePhotos(newFiles) : []
     let saved = await apiPut(`/api/vlogs/${encodeURIComponent(vlogId)}`, body)
     for (const pid of removedPhotoIds) {
       saved = await apiDelete(`/api/vlogs/${encodeURIComponent(vlogId)}/photos/${encodeURIComponent(pid)}`)
     }
-    if (newFiles.length) {
-      saved = await apiUploadFiles(`/api/vlogs/${encodeURIComponent(vlogId)}/photos`, newFiles)
+    if (readyFiles.length) {
+      saved = await apiUploadFiles(`/api/vlogs/${encodeURIComponent(vlogId)}/photos`, readyFiles)
     }
     setVlogs(vlogs.map((v) => (v.id === saved.id ? saved : v)))
     return saved

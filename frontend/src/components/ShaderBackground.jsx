@@ -7,7 +7,7 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
 
 // Domain-warped fbm noise -> flowing, silky gradient in brand colours.
 const FRAG = `
-precision highp float;
+precision mediump float;
 uniform vec2  u_res;
 uniform float u_time;
 uniform vec2  u_mouse;
@@ -117,6 +117,10 @@ export default function ShaderBackground({ hostSelector = '.contact' }) {
     const canvas = canvasRef.current
     if (!canvas) return
 
+    // Skip expensive WebGL shader loop on mobile/touch screens; CSS gradient fallback stays silky at 60fps
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+    if (isMobile) return
+
     const gl = canvas.getContext('webgl', {
       antialias: false,
       alpha: false,
@@ -167,10 +171,10 @@ export default function ShaderBackground({ hostSelector = '.contact' }) {
     }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
       // render below native resolution: the gradient is smooth, so it costs nothing visually
-      const w = Math.max(2, Math.floor(canvas.clientWidth * dpr * 0.7))
-      const h = Math.max(2, Math.floor(canvas.clientHeight * dpr * 0.7))
+      const w = Math.max(2, Math.floor(canvas.clientWidth * dpr * 0.55))
+      const h = Math.max(2, Math.floor(canvas.clientHeight * dpr * 0.55))
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
         canvas.height = h
@@ -179,20 +183,38 @@ export default function ShaderBackground({ hostSelector = '.contact' }) {
       if (reduced) draw()
     }
 
+    const startLoop = () => {
+      if (reduced || raf || !visible || document.hidden) return
+      last = performance.now()
+      raf = requestAnimationFrame(loop)
+    }
+
+    const stopLoop = () => {
+      if (!raf) return
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+
     const loop = (now) => {
+      if (!visible || document.hidden) {
+        raf = 0
+        return
+      }
       const dt = Math.min(now - last, 64)
       last = now
-      if (visible) {
-        time += dt * 0.001
-        draw()
-      }
+      time += dt * 0.001
+      draw()
       raf = requestAnimationFrame(loop)
     }
 
     resize()
     draw()
 
-    const ro = new ResizeObserver(resize)
+    let resizeTimer = 0
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(resize, 150)
+    })
     ro.observe(canvas)
 
     // the background layer ignores the pointer, so follow the whole section instead
@@ -202,25 +224,34 @@ export default function ShaderBackground({ hostSelector = '.contact' }) {
       mouse.tx = (e.clientX - r.left) / r.width
       mouse.ty = 1 - (e.clientY - r.top) / r.height
     }
+    const onVisibility = () => {
+      if (document.hidden) stopLoop()
+      else startLoop()
+    }
 
     let io
     if (!reduced) {
-      host?.addEventListener('pointermove', onMove)
+      host?.addEventListener('pointermove', onMove, { passive: true })
+      document.addEventListener('visibilitychange', onVisibility)
       io = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting
+        if (visible) startLoop()
+        else stopLoop()
       })
       io.observe(canvas)
-      raf = requestAnimationFrame(loop)
+      startLoop()
     }
 
     const onLost = (e) => e.preventDefault()
     canvas.addEventListener('webglcontextlost', onLost)
 
     return () => {
-      cancelAnimationFrame(raf)
+      stopLoop()
+      window.clearTimeout(resizeTimer)
       ro.disconnect()
       io?.disconnect()
       host?.removeEventListener('pointermove', onMove)
+      document.removeEventListener('visibilitychange', onVisibility)
       canvas.removeEventListener('webglcontextlost', onLost)
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)

@@ -389,9 +389,9 @@ h1, h2, h3, h4 {
   aspect-ratio: 1;
   object-fit: cover;
   object-position: top center;
-  border-radius: 32px;
+  border-radius: 50%;
   background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
 }
 .avatar-fallback {
   display: grid;
@@ -498,11 +498,10 @@ h1, h2, h3, h4 {
 }
 .about-glow {
   position: absolute;
-  left: -8rem; top: 33%;
-  width: 420px; height: 420px;
+  left: -10rem; top: 28%;
+  width: 560px; height: 560px;
   border-radius: 50%;
-  background: rgba(79, 126, 248, 0.1);
-  filter: blur(120px);
+  background: radial-gradient(circle, rgba(79, 126, 248, 0.14) 0%, rgba(79, 126, 248, 0.04) 45%, transparent 72%);
   pointer-events: none;
 }
 .about-inner {
@@ -582,7 +581,8 @@ h1, h2, h3, h4 {
   transition-delay: calc(var(--i, 0) * 110ms);
 }
 .projects-head.is-visible .reveal-up,
-.proj-grid.is-visible .proj-item { opacity: 1; transform: none; }
+.proj-grid.is-visible .proj-item,
+.vlog-grid.is-visible .proj-item { opacity: 1; transform: none; }
 
 .proj-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
 .proj-item.is-new { animation: card-in .6s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -1118,7 +1118,7 @@ h1, h2, h3, h4 {
     text-align: left;
   }
   .hero-photo { justify-self: start; }
-  .avatar { width: 260px; }
+  .avatar { width: 260px; border-radius: 32px; }
   .hero-pitch { margin-inline: 0; }
   .hero-text .actions { justify-content: flex-start; }
   .hero-chips { justify-content: flex-start; }
@@ -1216,111 +1216,134 @@ h1, h2, h3, h4 {
 .modal-actions-split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
 .edit-side { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-/* ---------- Vlog section, cards & fullscreen viewer ---------- */
+/* Reduce heavy backdrop blurs & paint cost on mobile/touch screens */
+@media (max-width: 767px), (pointer: coarse) {
+  .nav-pill {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    background: rgba(24, 42, 98, 0.78);
+  }
+  .nav-pill.is-scrolled {
+    background: rgba(24, 42, 98, 0.92);
+  }
+  .proj-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(11, 16, 26, 0.9);
+  }
+  .contact-panel {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    background: rgba(8, 12, 20, 0.76);
+  }
+  .modal-backdrop {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .menu-glow {
+    filter: none;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+  }
+}
+
+/* ---------- Vlog section: Framer-style Folder Cards & viewer ---------- */
 .vlog {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(165deg, #07111d 0%, #0b1626 48%, #07121b 100%);
-  padding-block: 5.5rem 4rem;
+  background: linear-gradient(180deg, #0b101a 0%, #0e1420 52%, #0b101a 100%);
+  padding-block: 5.5rem 4.25rem;
 }
 .vlog-bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  overflow: hidden;
-}
-.vlog-bg-mesh {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent);
-}
-.vlog-bg-glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: .85;
-}
-.vlog-bg-glow-1 {
-  top: -8rem;
-  right: -6rem;
-  width: 34rem;
-  height: 34rem;
-  background: radial-gradient(circle, rgba(56, 118, 255, 0.2), transparent 70%);
-}
-.vlog-bg-glow-2 {
-  bottom: -10rem;
-  left: -8rem;
-  width: 32rem;
-  height: 32rem;
-  background: radial-gradient(circle, rgba(20, 184, 166, 0.16), transparent 70%);
+  background:
+    radial-gradient(ellipse 65% 42% at 50% 0%, rgba(108, 140, 255, 0.09), transparent 72%);
 }
 .vlog-inner {
   position: relative;
   z-index: 1;
 }
 .vlog-top {
-  margin-bottom: 2.25rem;
-}
-.vlog-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  margin-bottom: .75rem;
-  padding: .28rem .75rem;
-  border-radius: 999px;
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  background: rgba(20, 184, 166, 0.1);
-  color: #5eead4;
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  margin-bottom: 2.5rem;
 }
 .vlog-heading {
-  font-size: clamp(1.9rem, 4vw, 2.75rem);
+  font-size: clamp(1.95rem, 4.2vw, 2.75rem);
   margin-bottom: .5rem;
 }
 .vlog-intro {
   font-size: .95rem;
-  max-width: 52ch;
+  max-width: 50ch;
 }
+
 .vlog-grid {
   display: grid;
-  gap: 1.15rem;
+  gap: 2.25rem 1.75rem;
   grid-template-columns: 1fr;
 }
 @media (min-width: 620px) {
   .vlog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 960px) {
-  .vlog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .vlog { padding-block: 6.25rem 4.5rem; }
+  .vlog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.75rem 2rem;
+  }
+  .vlog { padding-block: 6.5rem 5rem; }
 }
-.vlog-card {
-  padding: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: .875rem;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(12, 22, 38, 0.78);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.7);
-}
-.vlog-card:hover, .vlog-card:focus-within {
-  border-color: rgba(94, 234, 212, 0.35);
-}
-.vlog-card-hit {
+
+/* Shimmer skeleton image loader */
+.vlog-img-shell {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+  display: block;
   width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(110deg, #121a2a 25%, #1c273d 50%, #121a2a 75%);
+  background-size: 200% 100%;
+  animation: vlog-shimmer 1.35s ease-in-out infinite;
+}
+.vlog-img-shell.is-loaded {
+  animation: none;
+  background: #0d131f;
+}
+.vlog-img-shell img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .28s ease;
+}
+.vlog-img-shell.is-loaded img { opacity: 1; }
+.vlog-img-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #121a2a;
+  color: rgba(148, 163, 184, 0.4);
+}
+@keyframes vlog-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---- Interactive Folder Component (Framer Card — Folder style) ---- */
+.vlog-folder-item {
+  list-style: none;
+}
+.vlog-folder {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  margin-inline: auto;
+}
+.vlog-folder-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 248px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1328,109 +1351,295 @@ h1, h2, h3, h4 {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  perspective: 900px;
+  -webkit-tap-highlight-color: transparent;
 }
-.vlog-card-media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
+.vlog-folder-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 18px;
+}
+
+/* Back plate + folder tab */
+.vlog-folder-back {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 26px;
+  bottom: 0;
+  border-radius: 0 18px 18px 18px;
+  background: linear-gradient(180deg, #1d2536 0%, #141a28 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.85);
+}
+.vlog-folder-tab {
+  position: absolute;
+  left: -1px;
+  top: -19px;
+  width: 40%;
+  height: 22px;
+  border-radius: 12px 14px 0 0;
+  background: #1d2536;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 0;
+}
+.vlog-folder-tab::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 100% 0%, transparent 13px, #1d2536 14px);
+}
+
+/* Stacked photo sheets inside the folder */
+.vlog-folder-sheets {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 12px;
+  bottom: 24px;
+  pointer-events: none;
+}
+.vlog-sheet {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: 82%;
+  aspect-ratio: 16 / 10;
+  border-radius: 11px;
   overflow: hidden;
-  background: #08101c;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #121826;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.72);
+  transform-origin: center bottom;
+  transition: transform .42s cubic-bezier(0.22, 1, 0.36, 1), opacity .35s ease;
 }
-.vlog-card-media img {
-  width: 100%;
-  height: 100%;
+.vlog-sheet .vlog-img-shell img {
   object-fit: cover;
-  transition: transform .45s ease;
 }
-.vlog-card:hover .vlog-card-media img { transform: scale(1.04); }
-.vlog-card-placeholder {
-  width: 100%;
-  height: 100%;
+.vlog-sheet-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(148, 163, 184, 0.35);
-  background: radial-gradient(circle at 50% 40%, rgba(20, 184, 166, 0.14), rgba(56, 118, 255, 0.08) 65%, transparent);
+  color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(160deg, #1a2335 0%, #121928 100%);
 }
-.vlog-photo-badge {
+
+/* Rest positions: clean layered stack peeking above the front flap */
+.vlog-sheet.is-slot-0 {
+  z-index: 3;
+  transform: translate3d(-50%, 6px, 0) rotate(0deg);
+}
+.vlog-sheet.is-slot-1 {
+  z-index: 2;
+  transform: translate3d(-56%, -2px, 0) rotate(-4.5deg) scale(0.96);
+  opacity: .92;
+}
+.vlog-sheet.is-slot-2 {
+  z-index: 1;
+  transform: translate3d(-44%, -6px, 0) rotate(5deg) scale(0.93);
+  opacity: .84;
+}
+
+/* Front folder flap / pocket */
+.vlog-folder-front {
   position: absolute;
-  top: .55rem;
-  right: .55rem;
-  display: inline-flex;
-  align-items: center;
-  gap: .28rem;
-  padding: .2rem .55rem;
-  border-radius: 999px;
-  background: rgba(5, 10, 18, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: #fff;
-  font-size: .7rem;
-  font-weight: 600;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 142px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.05rem 1.2rem .95rem;
+  border-radius: 16px 16px 18px 18px;
+  background: linear-gradient(180deg, rgba(35, 44, 62, 0.96) 0%, rgba(20, 26, 39, 0.99) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 -8px 24px -18px rgba(0, 0, 0, 0.7),
+    0 18px 34px -20px rgba(0, 0, 0, 0.9);
+  transform-origin: center bottom;
+  transition: transform .4s cubic-bezier(0.22, 1, 0.36, 1), border-color .3s ease;
 }
-.vlog-card-body {
+.vlog-folder-copy {
   display: grid;
   gap: .35rem;
-  padding: .95rem 1.1rem 0;
 }
-.vlog-card-title {
-  font-size: 1.05rem;
-  line-height: 1.3;
+.vlog-folder-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.vlog-folder-title {
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f8fafc;
   display: -webkit-box;
   -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.vlog-card-summary {
+.vlog-folder-count {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .18rem .5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: .7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vlog-folder-summary {
   font-size: .84rem;
-  line-height: 1.5;
+  line-height: 1.48;
+  color: #94a3b8;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.vlog-card-bottom {
-  margin-top: .95rem;
-  padding: .7rem 1.1rem .8rem;
+.vlog-folder-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: .5rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-}
-.vlog-card-actions {
-  gap: .35rem .75rem;
+  padding-top: .55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .vlog-date {
   display: inline-flex;
   align-items: center;
   gap: .32rem;
-  font-size: .75rem;
+  font-size: .74rem;
   font-weight: 500;
   color: #94a3b8;
   white-space: nowrap;
 }
-.vlog-read-btn {
+.vlog-folder-open-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .74rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  transition: color .25s ease, transform .25s ease;
+}
+
+/* Hover / focus folder-opening lift & fan animation (desktop pointer) */
+@media (hover: hover) {
+  .vlog-folder:hover .vlog-sheet.is-slot-0,
+  .vlog-folder-trigger:focus-visible .vlog-sheet.is-slot-0 {
+    transform: translate3d(-50%, -24px, 0) rotate(0deg) scale(1.03);
+  }
+  .vlog-folder:hover .vlog-sheet.is-slot-1,
+  .vlog-folder-trigger:focus-visible .vlog-sheet.is-slot-1 {
+    transform: translate3d(-64%, -30px, 0) rotate(-9deg) scale(0.98);
+  }
+  .vlog-folder:hover .vlog-sheet.is-slot-2,
+  .vlog-folder-trigger:focus-visible .vlog-sheet.is-slot-2 {
+    transform: translate3d(-36%, -32px, 0) rotate(9.5deg) scale(0.96);
+  }
+  .vlog-folder:hover .vlog-folder-front,
+  .vlog-folder-trigger:focus-visible .vlog-folder-front {
+    transform: rotateX(-12deg) translateY(3px);
+    border-color: rgba(157, 180, 255, 0.34);
+  }
+  .vlog-folder:hover .vlog-folder-open-hint {
+    color: var(--accent-soft);
+    transform: translateX(2px);
+  }
+}
+
+.vlog-folder-trigger:active .vlog-folder-front {
+  transform: scale(0.99);
+}
+
+/* Owner Edit / Delete pills neatly below the folder */
+.vlog-folder-owner {
+  display: flex;
+  justify-content: flex-end;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+.vlog-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .28rem .7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 27, 41, 0.7);
+  color: #cbd5e1;
+  font: 500 .74rem/1 var(--font-body);
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+.vlog-owner-pill:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #fff;
+}
+.vlog-owner-pill.is-danger {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+/* Dashed "Write a new vlog" folder matching the folder silhouette */
+.vlog-folder-add {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: 248px;
+  margin-inline: auto;
   padding: 0;
   border: 0;
   background: transparent;
-  font: inherit;
-  font-size: .78rem;
-  font-weight: 600;
-  color: #5eead4;
+  color: var(--muted);
+  font: 500 .9rem/1.3 var(--font-body);
   cursor: pointer;
 }
-.vlog-read-btn:hover, .vlog-read-btn:focus-visible { color: #fff; }
-.vlog-action-btn {
-  font-size: .75rem;
-  gap: .25rem;
+.vlog-folder-add-tab {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 40%;
+  height: 20px;
+  border-radius: 12px 14px 0 0;
+  border: 1.5px dashed rgba(255, 255, 255, 0.18);
+  border-bottom: 0;
+  background: rgba(20, 27, 41, 0.35);
 }
-.vlog-add {
-  min-height: 240px;
-  padding: 1.5rem;
-  border-radius: .875rem;
-  font-size: .875rem;
-  background: rgba(12, 22, 38, 0.45);
-  border-color: rgba(148, 163, 184, 0.25);
+.vlog-folder-add-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 26px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  border-radius: 0 18px 18px 18px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(20, 27, 41, 0.35);
+  transition: border-color .25s ease, background-color .25s ease, color .25s ease;
+}
+.vlog-folder-add:hover .vlog-folder-add-tab,
+.vlog-folder-add:hover .vlog-folder-add-body {
+  border-color: rgba(108, 140, 255, 0.5);
+  background: rgba(108, 140, 255, 0.06);
+  color: #fff;
 }
 
 /* Pagination */
@@ -1440,7 +1649,7 @@ h1, h2, h3, h4 {
   align-items: center;
   justify-content: center;
   gap: .65rem;
-  margin-top: 2rem;
+  margin-top: 2.5rem;
 }
 .vlog-page-nums {
   display: flex;
@@ -1455,8 +1664,8 @@ h1, h2, h3, h4 {
   height: 2.25rem;
   padding: 0 .85rem;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(12, 22, 38, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(17, 24, 38, 0.8);
   color: #cbd5e1;
   font: 500 .8125rem/1 var(--font-body);
   cursor: pointer;
@@ -1467,7 +1676,7 @@ h1, h2, h3, h4 {
   padding: 0;
 }
 .vlog-page-btn:hover:not(:disabled), .vlog-page-num:hover:not(.is-active) {
-  border-color: rgba(94, 234, 212, 0.45);
+  border-color: rgba(157, 180, 255, 0.45);
   color: #fff;
 }
 .vlog-page-btn:disabled {
@@ -1475,10 +1684,10 @@ h1, h2, h3, h4 {
   cursor: not-allowed;
 }
 .vlog-page-num.is-active {
-  background: linear-gradient(135deg, #2563eb, #0d9488);
-  border-color: transparent;
-  color: #fff;
-  font-weight: 600;
+  background: #fff;
+  border-color: #fff;
+  color: var(--bg);
+  font-weight: 700;
 }
 
 /* Fullscreen centered vlog viewer */
@@ -1547,6 +1756,9 @@ h1, h2, h3, h4 {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.vlog-carousel-slide .vlog-img-shell {
+  background-color: #05080f;
 }
 .vlog-carousel-slide img {
   width: 100%;
@@ -1724,13 +1936,17 @@ h1, h2, h3, h4 {
   .vlog-viewer-content { padding: 1.25rem 1.25rem 1.5rem; }
   .vlog-nav-btn { width: 2.15rem; height: 2.15rem; }
   .vlog-backdrop { padding: .5rem; }
+  .vlog-folder-trigger,
+  .vlog-folder-add { height: 236px; }
+  .vlog-folder-front { height: 136px; padding: .95rem 1.05rem .85rem; }
 }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .proj-card:hover, .zoom-p:hover { transform: none; }
-  .proj-card:hover .vlog-card-media img { transform: none; }
+  .vlog-folder:hover .vlog-sheet,
+  .vlog-folder:hover .vlog-folder-front { transform: none; }
   .proj-card:hover .proj-icon, .proj-card:focus-within .proj-icon { transform: none; }
   *, *::before, *::after {
     animation: none !important;

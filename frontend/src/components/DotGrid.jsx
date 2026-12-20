@@ -22,6 +22,7 @@ export default function DotGrid({
     if (!ctx) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
 
     let dots = []
     let w = 0
@@ -30,50 +31,84 @@ export default function DotGrid({
     const mouse = { x: -9999, y: -9999 }
     let raf = 0
     let visible = true
+    let settled = true
 
     const build = () => {
       const rect = parent.getBoundingClientRect()
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
       w = rect.width
       h = rect.height
-      canvas.width = w * dpr
-      canvas.height = h * dpr
+      canvas.width = Math.floor(w * dpr)
+      canvas.height = Math.floor(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
       dots = []
-      const cols = Math.ceil(w / spacing) + 1
-      const rows = Math.ceil(h / spacing) + 1
-      const offX = (w - (cols - 1) * spacing) / 2
-      const offY = (h - (rows - 1) * spacing) / 2
+      const step = isMobile ? Math.round(spacing * 1.25) : spacing
+      const cols = Math.ceil(w / step) + 1
+      const rows = Math.ceil(h / step) + 1
+      const offX = (w - (cols - 1) * step) / 2
+      const offY = (h - (rows - 1) * step) / 2
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          dots.push({ x: offX + c * spacing, y: offY + r * spacing, ox: 0, oy: 0, k: 0 })
+          dots.push({ x: offX + c * step, y: offY + r * step, ox: 0, oy: 0, k: 0 })
         }
       }
     }
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h)
+      const mouseActive = !isMobile && mouse.x > -9000
+      let moving = false
+
+      if (!mouseActive && !reduceMotion) {
+        // Fast single-path static draw when idle
+        ctx.fillStyle = `rgba(${dotColor},0.28)`
+        ctx.beginPath()
+        for (const d of dots) {
+          if (Math.abs(d.ox) > 0.05 || Math.abs(d.oy) > 0.05 || d.k > 0.01) {
+            moving = true
+            break
+          }
+          ctx.moveTo(d.x + dotSize, d.y)
+          ctx.arc(d.x, d.y, dotSize, 0, Math.PI * 2)
+        }
+        if (!moving) {
+          ctx.fill()
+          settled = true
+          return
+        }
+      }
+
       for (const d of dots) {
         let tx = 0
         let ty = 0
         let tk = 0
 
-        const dx = d.x - mouse.x
-        const dy = d.y - mouse.y
-        const dist = Math.hypot(dx, dy)
-        if (dist < radius && dist > 0.001) {
-          const f = Math.pow(1 - dist / radius, 2)
-          tx = (dx / dist) * strength * f
-          ty = (dy / dist) * strength * f
-          tk = f
+        if (mouseActive) {
+          const dx = d.x - mouse.x
+          const dy = d.y - mouse.y
+          const dist = Math.hypot(dx, dy)
+          if (dist < radius && dist > 0.001) {
+            const f = Math.pow(1 - dist / radius, 2)
+            tx = (dx / dist) * strength * f
+            ty = (dy / dist) * strength * f
+            tk = f
+          }
         }
 
         d.ox += (tx - d.ox) * speed
         d.oy += (ty - d.oy) * speed
         d.k += (tk - d.k) * speed
+
+        if (Math.abs(tx - d.ox) + Math.abs(ty - d.oy) > 0.08 || Math.abs(tk - d.k) > 0.01) {
+          moving = true
+        } else {
+          d.ox = tx
+          d.oy = ty
+          d.k = tk
+        }
 
         const alpha = 0.28 + d.k * 0.6
         const size = dotSize + d.k * 1.8
@@ -82,10 +117,31 @@ export default function DotGrid({
         ctx.fillStyle = `rgba(${dotColor},${alpha})`
         ctx.fill()
       }
+
+      settled = !moving && !mouseActive
+    }
+
+    const startLoop = () => {
+      if (reduceMotion || isMobile || raf || !visible || document.hidden || settled) return
+      raf = requestAnimationFrame(loop)
+    }
+
+    const stopLoop = () => {
+      if (!raf) return
+      cancelAnimationFrame(raf)
+      raf = 0
     }
 
     const loop = () => {
-      if (visible) draw()
+      if (!visible || document.hidden) {
+        raf = 0
+        return
+      }
+      draw()
+      if (settled) {
+        raf = 0
+        return
+      }
       raf = requestAnimationFrame(loop)
     }
 
@@ -93,34 +149,44 @@ export default function DotGrid({
       const rect = parent.getBoundingClientRect()
       mouse.x = e.clientX - rect.left
       mouse.y = e.clientY - rect.top
+      settled = false
+      startLoop()
     }
     const onLeave = () => {
       mouse.x = -9999
       mouse.y = -9999
+      settled = false
+      startLoop()
     }
 
     build()
     draw()
 
+    let resizeTimer = 0
     const ro = new ResizeObserver(() => {
-      build()
-      draw()
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(() => {
+        build()
+        draw()
+      }, 150)
     })
     ro.observe(parent)
 
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
+      if (visible) startLoop()
+      else stopLoop()
     })
     io.observe(parent)
 
-    if (!reduceMotion) {
-      parent.addEventListener('pointermove', onMove)
+    if (!reduceMotion && !isMobile) {
+      parent.addEventListener('pointermove', onMove, { passive: true })
       parent.addEventListener('pointerleave', onLeave)
-      raf = requestAnimationFrame(loop)
     }
 
     return () => {
-      cancelAnimationFrame(raf)
+      stopLoop()
+      window.clearTimeout(resizeTimer)
       ro.disconnect()
       io.disconnect()
       parent.removeEventListener('pointermove', onMove)

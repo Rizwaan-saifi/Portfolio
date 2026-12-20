@@ -25,6 +25,7 @@ export default function ParticleText({
     if (!ctx) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
     const FONT_FAMILY = '"Bricolage Grotesque", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif'
 
     let count = 0
@@ -41,11 +42,12 @@ export default function ParticleText({
     let size = 2
     let raf = 0
     let visible = true
+    let settled = false
     const mouse = { x: -9999, y: -9999 }
 
     const build = () => {
       const rect = wrap.getBoundingClientRect()
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
       w = rect.width
       h = rect.height
       canvas.width = Math.floor(w * dpr)
@@ -70,9 +72,9 @@ export default function ParticleText({
       octx.fillStyle = '#fff'
       octx.fillText(text, w / 2, h / 2 + fontSize * 0.04)
 
-      // 2) sample pixels into particles
-      const gap = Math.max(2, Math.round(fontSize / 55))
-      size = Math.max(1.2, gap * 0.78)
+      // 2) sample pixels into particles (coarser on mobile for crisp 60fps)
+      const gap = Math.max(isMobile ? 3 : 2, Math.round(fontSize / (isMobile ? 34 : 52)))
+      size = Math.max(1.4, gap * 0.8)
       const data = octx.getImageData(0, 0, off.width, off.height).data
 
       const px = []
@@ -104,6 +106,7 @@ export default function ParticleText({
           y[i] = Math.random() * h
         }
       }
+      settled = reduceMotion
     }
 
     const draw = () => {
@@ -111,19 +114,25 @@ export default function ParticleText({
       ctx.clearRect(0, 0, w, h)
 
       const r2 = radius * radius
-      const calm = new Path2D()
-      const active = new Path2D()
+      const mouseActive = !isMobile && mouse.x > -9000
+      let moving = false
+
+      ctx.fillStyle = color
+      ctx.beginPath()
+      const activeIdx = []
 
       for (let i = 0; i < count; i++) {
         if (!reduceMotion) {
-          const dx = x[i] - mouse.x
-          const dy = y[i] - mouse.y
-          const d2 = dx * dx + dy * dy
-          if (d2 < r2 && d2 > 0.01) {
-            const d = Math.sqrt(d2)
-            const f = 1 - d / radius
-            vx[i] += (dx / d) * f * push * 3
-            vy[i] += (dy / d) * f * push * 3
+          if (mouseActive) {
+            const dx = x[i] - mouse.x
+            const dy = y[i] - mouse.y
+            const d2 = dx * dx + dy * dy
+            if (d2 < r2 && d2 > 0.01) {
+              const d = Math.sqrt(d2)
+              const f = 1 - d / radius
+              vx[i] += (dx / d) * f * push * 3
+              vy[i] += (dy / d) * f * push * 3
+            }
           }
           vx[i] += (ox[i] - x[i]) * ease
           vy[i] += (oy[i] - y[i]) * ease
@@ -131,20 +140,60 @@ export default function ParticleText({
           vy[i] *= friction
           x[i] += vx[i]
           y[i] += vy[i]
+
+          if (
+            Math.abs(vx[i]) + Math.abs(vy[i]) > 0.08 ||
+            Math.abs(ox[i] - x[i]) + Math.abs(oy[i] - y[i]) > 0.25
+          ) {
+            moving = true
+          } else {
+            x[i] = ox[i]
+            y[i] = oy[i]
+            vx[i] = 0
+            vy[i] = 0
+          }
         }
 
         const away = Math.abs(x[i] - ox[i]) + Math.abs(y[i] - oy[i])
-        ;(away > 6 ? active : calm).rect(x[i], y[i], size, size)
+        if (away > 6) activeIdx.push(i)
+        else ctx.rect(x[i], y[i], size, size)
+      }
+      ctx.fill()
+
+      if (activeIdx.length) {
+        ctx.fillStyle = activeColor
+        ctx.beginPath()
+        for (let k = 0; k < activeIdx.length; k++) {
+          const i = activeIdx[k]
+          ctx.rect(x[i], y[i], size, size)
+        }
+        ctx.fill()
       }
 
-      ctx.fillStyle = color
-      ctx.fill(calm)
-      ctx.fillStyle = activeColor
-      ctx.fill(active)
+      settled = !moving && !mouseActive
+    }
+
+    const startLoop = () => {
+      if (reduceMotion || raf || !visible || document.hidden || settled) return
+      raf = requestAnimationFrame(loop)
+    }
+
+    const stopLoop = () => {
+      if (!raf) return
+      cancelAnimationFrame(raf)
+      raf = 0
     }
 
     const loop = () => {
-      if (visible) draw()
+      if (!visible || document.hidden) {
+        raf = 0
+        return
+      }
+      draw()
+      if (settled) {
+        raf = 0
+        return
+      }
       raf = requestAnimationFrame(loop)
     }
 
@@ -152,16 +201,22 @@ export default function ParticleText({
       const rect = canvas.getBoundingClientRect()
       mouse.x = e.clientX - rect.left
       mouse.y = e.clientY - rect.top
+      settled = false
+      startLoop()
     }
     const onLeave = () => {
       mouse.x = -9999
       mouse.y = -9999
     }
+    const onVisibility = () => {
+      if (document.hidden) stopLoop()
+      else startLoop()
+    }
 
     const start = () => {
       build()
       draw()
-      if (!reduceMotion) raf = requestAnimationFrame(loop)
+      startLoop()
     }
 
     // build after the font loads, otherwise a fallback font gets sampled
@@ -183,29 +238,36 @@ export default function ParticleText({
         if (count > 0) {
           build()
           draw()
+          startLoop()
         }
-      }, 120)
+      }, 150)
     })
     ro.observe(wrap)
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
+      if (visible) startLoop()
+      else stopLoop()
     })
     io.observe(wrap)
 
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerleave', onLeave)
-    window.addEventListener('blur', onLeave)
+    if (!isMobile) {
+      window.addEventListener('pointermove', onMove, { passive: true })
+      window.addEventListener('pointerleave', onLeave)
+      window.addEventListener('blur', onLeave)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
 
     return () => {
       cancelled = true
-      cancelAnimationFrame(raf)
+      stopLoop()
       window.clearTimeout(resizeTimer)
       ro.disconnect()
       io.disconnect()
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('blur', onLeave)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [text, color, activeColor, radius, push, ease, friction])
 

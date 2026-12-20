@@ -33,6 +33,7 @@ export default function MeshNet({
     if (!ctx) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
 
     let w = 0
     let h = 0
@@ -46,12 +47,13 @@ export default function MeshNet({
     let edges = new Uint32Array(0) // [a, b, a, b, ...]
     let raf = 0
     let visible = true
+    let settled = true
 
     const mouse = { x: -9999, y: -9999, sx: -9999, sy: -9999, active: false }
 
     const build = () => {
       const rect = parent.getBoundingClientRect()
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
       w = rect.width
       h = rect.height
       canvas.width = Math.floor(w * dpr)
@@ -59,7 +61,7 @@ export default function MeshNet({
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
 
-      const s = w < 640 ? gridSize * 0.8 : gridSize
+      const s = isMobile ? gridSize * 1.15 : w < 640 ? gridSize * 0.9 : gridSize
       const rowH = s * 0.866 // triangular grid
       cols = Math.ceil(w / s) + 2
       rows = Math.ceil(h / rowH) + 2
@@ -118,6 +120,7 @@ export default function MeshNet({
       const r2 = radius * radius
 
       // 1) push nodes away from the cursor (spring)
+      let moving = false
       for (let i = 0; i < n; i++) {
         let tx = 0
         let ty = 0
@@ -134,7 +137,13 @@ export default function MeshNet({
         }
         ox[i] += (tx - ox[i]) * 0.14
         oy[i] += (ty - oy[i]) * 0.14
+        if (Math.abs(tx - ox[i]) + Math.abs(ty - oy[i]) > 0.08) moving = true
+        else {
+          ox[i] = tx
+          oy[i] = ty
+        }
       }
+      settled = !moving && !mouse.active
 
       // 2) faint base mesh in one path
       const base = new Path2D()
@@ -209,8 +218,27 @@ export default function MeshNet({
       }
     }
 
+    const startLoop = () => {
+      if (reduceMotion || isMobile || raf || !visible || document.hidden || settled) return
+      raf = requestAnimationFrame(loop)
+    }
+
+    const stopLoop = () => {
+      if (!raf) return
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+
     const loop = () => {
-      if (visible && !document.hidden) draw()
+      if (!visible || document.hidden) {
+        raf = 0
+        return
+      }
+      draw()
+      if (settled) {
+        raf = 0
+        return
+      }
       raf = requestAnimationFrame(loop)
     }
 
@@ -219,35 +247,45 @@ export default function MeshNet({
       mouse.x = e.clientX - rect.left
       mouse.y = e.clientY - rect.top
       mouse.active = true
+      settled = false
+      startLoop()
     }
     const onLeave = () => {
       mouse.active = false
       mouse.sx = -9999
       mouse.sy = -9999
+      settled = false
+      startLoop()
     }
 
     build()
     draw()
 
+    let resizeTimer = 0
     const ro = new ResizeObserver(() => {
-      build()
-      draw()
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(() => {
+        build()
+        draw()
+      }, 150)
     })
     ro.observe(parent)
 
     const io = new IntersectionObserver(([en]) => {
       visible = en.isIntersecting
+      if (visible) startLoop()
+      else stopLoop()
     })
     io.observe(parent)
 
-    if (!reduceMotion) {
-      parent.addEventListener('pointermove', onMove)
+    if (!reduceMotion && !isMobile) {
+      parent.addEventListener('pointermove', onMove, { passive: true })
       parent.addEventListener('pointerleave', onLeave)
-      raf = requestAnimationFrame(loop)
     }
 
     return () => {
-      cancelAnimationFrame(raf)
+      stopLoop()
+      window.clearTimeout(resizeTimer)
       ro.disconnect()
       io.disconnect()
       parent.removeEventListener('pointermove', onMove)

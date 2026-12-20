@@ -22,6 +22,7 @@ export default function StarField({
     if (!ctx) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
     const DEPTH = 1400
     const SPREAD = DEPTH * 0.95
 
@@ -53,7 +54,7 @@ export default function StarField({
 
     const build = () => {
       const rect = parent.getBoundingClientRect()
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
       w = rect.width
       h = rect.height
       canvas.width = Math.floor(w * dpr)
@@ -62,7 +63,7 @@ export default function StarField({
       canvas.style.height = `${h}px`
       focal = Math.max(w, h) * 0.6
 
-      n = w < 640 ? Math.round(count * 0.5) : count // fewer stars on mobile
+      n = isMobile ? Math.min(160, Math.round(count * 0.2)) : w < 900 ? Math.round(count * 0.55) : count
       sx = new Float32Array(n)
       sy = new Float32Array(n)
       sz = new Float32Array(n)
@@ -115,7 +116,7 @@ export default function StarField({
         const alpha = Math.max(0, Math.min(1, fade * tw))
         const color = `rgba(${COLORS[tint[i]]},${alpha.toFixed(3)})`
 
-        if (trail > 0 && !reduceMotion) {
+        if (trail > 0 && !reduceMotion && !isMobile) {
           const z2 = z + step * trail * (0.6 + depthN)
           const k2 = focal / z2
           const qx = cx + (sx[i] - cam.x) * k2
@@ -128,16 +129,30 @@ export default function StarField({
           ctx.stroke()
         } else {
           ctx.fillStyle = color
-          ctx.beginPath()
-          ctx.arc(px, py, size * 0.6, 0, Math.PI * 2)
-          ctx.fill()
+          const r = size * (isMobile ? 1.1 : 1.2)
+          ctx.fillRect(px - r * 0.5, py - r * 0.5, r, r)
         }
       }
     }
 
+    const startLoop = () => {
+      if (reduceMotion || raf || !visible || document.hidden) return
+      last = performance.now()
+      raf = requestAnimationFrame(loop)
+    }
+
+    const stopLoop = () => {
+      if (!raf) return
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+
     const loop = (now) => {
-      if (visible && !document.hidden) draw(now)
-      else last = now
+      if (!visible || document.hidden) {
+        raf = 0
+        return
+      }
+      draw(now)
       raf = requestAnimationFrame(loop)
     }
 
@@ -148,30 +163,44 @@ export default function StarField({
       cam.ty = ((e.clientY - rect.top) / rect.height - 0.5) * parallax
     }
 
+    const onVisibility = () => {
+      if (document.hidden) stopLoop()
+      else startLoop()
+    }
+
     build()
     draw(performance.now())
 
+    let resizeTimer = 0
     const ro = new ResizeObserver(() => {
-      build()
-      draw(performance.now())
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(() => {
+        build()
+        draw(performance.now())
+      }, 150)
     })
     ro.observe(parent)
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
+      if (visible) startLoop()
+      else stopLoop()
     })
     io.observe(parent)
 
     if (!reduceMotion) {
-      window.addEventListener('pointermove', onMove)
-      raf = requestAnimationFrame(loop)
+      if (!isMobile) window.addEventListener('pointermove', onMove, { passive: true })
+      document.addEventListener('visibilitychange', onVisibility)
+      startLoop()
     }
 
     return () => {
-      cancelAnimationFrame(raf)
+      stopLoop()
+      window.clearTimeout(resizeTimer)
       ro.disconnect()
       io.disconnect()
       window.removeEventListener('pointermove', onMove)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [count, speed, trail, twinkle, parallax, maxSize])
 
