@@ -17,31 +17,61 @@ import {
   validatePhotoFiles,
 } from '../components/vlogs.js'
 
-/* ---------------- Fast image with shimmer skeleton ---------------- */
-function SmoothPhoto({ src, alt, priority = false, className = '', draggable = false }) {
+/* ---------------- Fast image with shimmer skeleton & smart framing ---------------- */
+function SmoothPhoto({
+  src,
+  alt,
+  priority = false,
+  className = '',
+  draggable = false,
+  smartFrame = false,
+  ambient = false,
+}) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [fitMode, setFitMode] = useState('cover') // 'cover' | 'contain'
   const imgRef = useRef(null)
 
+  const evaluateFit = (img) => {
+    if (!smartFrame || !img?.naturalWidth || !img?.naturalHeight) return
+    const ratio = img.naturalWidth / img.naturalHeight
+    // Portrait, square-ish tall, or ultra-wide photos use contain so the entire subject stays visible
+    setFitMode(ratio < 1.08 || ratio > 1.9 ? 'contain' : 'cover')
+  }
+
   useEffect(() => {
-    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+    const img = imgRef.current
+    if (img?.complete && img.naturalWidth > 0) {
+      evaluateFit(img)
       setLoaded(true)
     } else {
       setLoaded(false)
       setFailed(false)
+      setFitMode(smartFrame ? 'contain' : 'cover')
     }
-  }, [src])
+  }, [src, smartFrame])
 
   if (!src || failed) {
     return (
       <div className={`vlog-img-fallback ${className}`} aria-hidden="true">
-        <Icon name="image" size={20} strokeWidth={1.5} />
+        <Icon name="image" size={22} strokeWidth={1.5} />
       </div>
     )
   }
 
+  const showAmbient = (ambient || (smartFrame && fitMode === 'contain')) && loaded
+
   return (
-    <span className={`vlog-img-shell${loaded ? ' is-loaded' : ''} ${className}`}>
+    <span
+      className={`vlog-img-shell${loaded ? ' is-loaded' : ''}${showAmbient ? ' is-framed' : ''} is-fit-${smartFrame ? fitMode : 'auto'} ${className}`}
+    >
+      {showAmbient && (
+        <span
+          className="vlog-img-ambient"
+          style={{ backgroundImage: `url("${src.replace(/"/g, '%22')}")` }}
+          aria-hidden="true"
+        />
+      )}
       <img
         ref={imgRef}
         src={src}
@@ -50,7 +80,10 @@ function SmoothPhoto({ src, alt, priority = false, className = '', draggable = f
         decoding="async"
         fetchpriority={priority ? 'high' : 'auto'}
         draggable={draggable}
-        onLoad={() => setLoaded(true)}
+        onLoad={(e) => {
+          evaluateFit(e.currentTarget)
+          setLoaded(true)
+        }}
         onError={() => setFailed(true)}
       />
     </span>
@@ -439,6 +472,7 @@ function VlogViewer({ vlog, isOwner, onClose, onEdit, onDelete }) {
                         alt={`${vlog.title} photo ${i + 1}`}
                         priority={i === index}
                         draggable={false}
+                        ambient
                       />
                     </div>
                   ))}
@@ -587,23 +621,26 @@ function VlogCard({ vlog, index, isOwner, confirming, onOpen, onEdit, onRemove }
           aria-labelledby={titleId}
         >
           <div className="vlog-card-media">
-            {cover ? (
-              <SmoothPhoto
-                src={photoUrl(cover)}
-                alt={vlog.title}
-                priority={isPriority}
-              />
-            ) : (
-              <div className="vlog-card-placeholder" aria-hidden="true">
-                <Icon name="image" size={24} strokeWidth={1.5} />
-              </div>
-            )}
-            {photos.length > 1 && (
-              <span className="vlog-photo-badge">
-                <Icon name="image" size={11} strokeWidth={2} />
-                {photos.length}
-              </span>
-            )}
+            <div className="vlog-card-media-inner">
+              {cover ? (
+                <SmoothPhoto
+                  src={photoUrl(cover)}
+                  alt={vlog.title}
+                  priority={isPriority}
+                  smartFrame
+                />
+              ) : (
+                <div className="vlog-card-placeholder" aria-hidden="true">
+                  <Icon name="image" size={26} strokeWidth={1.4} />
+                </div>
+              )}
+              {photos.length > 1 && (
+                <span className="vlog-photo-badge">
+                  <Icon name="image" size={11} strokeWidth={2} />
+                  {photos.length}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="vlog-card-body">
